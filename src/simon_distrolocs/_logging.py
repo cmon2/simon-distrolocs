@@ -14,6 +14,7 @@ from rich.console import Console
 try:
     from cmon_logging import (
         Logger as _CmonLogger,
+        check_trace_status as _cmon_check_trace_status,
         create_logger as _create_cmon_logger,
         new_trace_id as _cmon_new_trace_id,
     )
@@ -21,6 +22,7 @@ try:
     _HAS_CMON_LOGGING = True
 except ImportError:
     _CmonLogger = None  # type: ignore[assignment,misc]
+    _cmon_check_trace_status = None  # type: ignore[assignment]
     _create_cmon_logger = None  # type: ignore[assignment]
     _cmon_new_trace_id = None  # type: ignore[assignment]
     _HAS_CMON_LOGGING = False
@@ -103,6 +105,16 @@ def check_script_status(script_path: str, trace_id: str) -> LogStatus:
     clog_dir = Path(script_path).parent / "_clog"
     if not clog_dir.exists():
         raise ValueError(f"No _clog directory found at {clog_dir.parent}")
+
+    if _HAS_CMON_LOGGING and _cmon_check_trace_status is not None:
+        status = _cmon_check_trace_status(str(clog_dir), trace_id)
+        if status is None:
+            raise ValueError(f"No logs found with trace_id={trace_id}")
+        if status == "ERROR":
+            return LogStatus.ERROR
+        if status == "WARN":
+            return LogStatus.WARNING
+        return LogStatus.SUCCESS
 
     trace_pattern = re.compile(rf"\| cmon_trace={re.escape(trace_id)}$")
     highest: LogStatus | None = None
