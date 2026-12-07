@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from .._logging import LogStatus, check_script_status, new_trace_id
 from ..auth_verification import verify_forgejo_token
 from ..git_helpers import build_source_clone_url, get_git_env
 from ..parsing import DuplicateError
@@ -24,17 +25,6 @@ def _run_post_clone_scripts(scripts: tuple[str, ...], clone_path: Path) -> None:
         scripts: Tuple of script paths (relative to repo root).
         clone_path: Path to the cloned repository.
     """
-    # Import here to avoid circular dependency and to check cmon2lib availability
-    try:
-        from cmon2lib.utils.check_script_status import check_script_status, LogStatus
-
-        has_cmon2lib = True
-    except ImportError:
-        has_cmon2lib = False
-        logger.warning(
-            "  cmon2lib not installed - skipping log-based status verification"
-        )
-
     for script in scripts:
         script_path = Path(script)
         if not script_path.is_absolute():
@@ -45,16 +35,7 @@ def _run_post_clone_scripts(scripts: tuple[str, ...], clone_path: Path) -> None:
             logger.warning(f"  Post-clone script not found: {script_path}")
             continue
 
-        # Generate trace_id for log correlation
-        try:
-            import ulid
-
-            trace_id = ulid.ulid()
-        except ImportError:
-            import uuid
-
-            trace_id = str(uuid.uuid4()).replace("-", "")
-
+        trace_id = new_trace_id()
         logger.info(f"  Running post-clone script: {script} (trace={trace_id[:8]}...)")
 
         env = os.environ.copy()
@@ -69,21 +50,19 @@ def _run_post_clone_scripts(scripts: tuple[str, ...], clone_path: Path) -> None:
         )
 
         # Verify script success via log correlation
-        if has_cmon2lib:
-            try:
-                status = check_script_status(str(script_path), trace_id)
-                if status == LogStatus.ERROR:
-                    logger.error(f"  Script '{script}' failed (ERROR in logs)")
-                elif status == LogStatus.WARNING:
-                    logger.warning(f"  Script '{script}' completed with warnings")
-                else:
-                    logger.info(f"  ✓ Script '{script}' completed successfully")
-            except ValueError as e:
+        try:
+            status = check_script_status(str(script_path), trace_id)
+            if status == LogStatus.ERROR:
+                logger.error(f"  Script '{script}' failed (ERROR in logs)")
+            elif status == LogStatus.WARNING:
+                logger.warning(f"  Script '{script}' completed with warnings")
+            else:
+                logger.info(f"  ✓ Script '{script}' completed successfully")
+        except ValueError as e:
+            if result.returncode != 0:
+                logger.warning(f"  Script '{script}' failed: {result.stderr.strip()}")
+            else:
                 logger.warning(f"  Script '{script}' - could not verify logs: {e}")
-        elif result.returncode != 0:
-            logger.warning(f"  Script '{script}' failed: {result.stderr.strip()}")
-        else:
-            logger.info(f"  ✓ Script '{script}' completed")
 
 
 def duplicate_repository(

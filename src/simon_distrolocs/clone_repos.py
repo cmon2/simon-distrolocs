@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from cmon2lib import cprint, clog
+from ._logging import cprint, clog
 
 from .auth_verification import (
     verify_github_ssh,

@@ -286,13 +286,13 @@ before it pushes to Forgejo and before it clones anything.
 - Python 3.10+
 - `rich>=13.0.0`
 - `tomli>=2.0.0` (Python 3.10 only; 3.11+ uses built-in `tomllib`)
-- `cmon2lib>=0.1.9` (logging and UI helpers)
+- `cmon-logging` (optional, zero-dependency structured file logging and `cmon_trace` correlation; falls back to stdlib `logging`)
 
 ---
 
 ## Logging
 
-All operations are logged using `cmon2lib`. Log files are stored in `_clog/` directories next to the managed configs:
+All operations are logged using `cmon-logging` (to the XDG state directory `~/.local/state/cmon-logging/simon-distrolocs/` by default, or `CMON_LOG_DIR`):
 
 - **Archive logs**: Timestamped files with all log entries
 - **Summary logs**: Persistent logs for INFO, SUCCESS, ERROR events

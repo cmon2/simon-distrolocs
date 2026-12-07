@@ -8,7 +8,7 @@ from pathlib import Path
 
 from rich.console import Console
 
-from cmon2lib import cprint, clog
+from ._logging import cprint, clog
 
 from .config import AppConfig, ConfigError, find_config_file, load_config
 from .forgejo_client import duplicate_repository
