@@ -13,6 +13,26 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # auth_verification/ -> simon_distrolocs/ -> src/ -> simon-distrolocs/ -> git-repos/ -> simon-public-github-repos/ -> 06_agents_working_directory/ -> simon_ide/
 SIMON_IDE_DIR="$(cd "$SCRIPT_DIR/../../../../../../.." && pwd)"
 
+_read_token_file() {
+    local path="$1"
+    if grep -q '"sops"[[:space:]]*:' "$path" 2>/dev/null \
+        || grep -qE '^sops_version=|^\[sops\][[:space:]]*$|^sops:[[:space:]]*$' "$path" 2>/dev/null; then
+        local sops_bin="${SOPS_BIN:-${LOCKODILE_SOPS_BIN:-sops}}"
+        if ! command -v "$sops_bin" >/dev/null 2>&1; then
+            echo "[ERROR] Token file is SOPS-encrypted but sops was not found: $path" >&2
+            return 1
+        fi
+        local decrypted
+        if ! decrypted=$("$sops_bin" --decrypt "$path"); then
+            echo "[ERROR] Failed to decrypt SOPS token file: $path" >&2
+            return 1
+        fi
+        printf '%s' "$decrypted" | tr -d '\r\n'
+        return 0
+    fi
+    tr -d '\r\n' < "$path"
+}
+
 verify_gitlab_token() {
     local gitlab_api="${1:-}"
     local token_path="${2:-}"
@@ -47,9 +67,11 @@ verify_gitlab_token() {
         return 1
     fi
 
-    # Read token (handle URL format)
+    # Read token (plaintext or SOPS-encrypted; handle URL format)
     local token
-    token=$(cat "$token_path" | tr -d '\n')
+    if ! token=$(_read_token_file "$token_path"); then
+        return 1
+    fi
 
     # Handle URL-formatted tokens
     if [[ "$token" == *"@"* ]] && [[ "$token" == *"://"* ]]; then

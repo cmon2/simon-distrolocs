@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..read_auth_token import read_auth_token
+
 if TYPE_CHECKING:
     from .define_auth_type import AuthType
 
@@ -41,11 +43,10 @@ class GitSource:
     def get_auth_token(self) -> str:
         """Read the authentication token from the token file.
 
+        Transparently decrypts SOPS-encrypted token files via ``sops --decrypt``.
+
         Returns:
-            The token string, or empty string if file doesn't exist.
+            The token string, or empty string if the file doesn't exist,
+            cannot be read, or fails SOPS decryption.
         """
-        try:
-            with open(self.auth_token_path) as f:
-                return f.read().strip()
-        except OSError:
-            return ""
+        return read_auth_token(self.auth_token_path)
